@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador de Cibersegurança Hospitalar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#040a14;
+  --bg2:#091628;
+  --surface:rgba(10,25,47,.72);
+  --surface-strong:rgba(8,20,38,.92);
+  --line:rgba(63,169,255,.2);
+  --line-strong:rgba(63,169,255,.45);
+  --blue:#3fa9ff;
+  --cyan:#38e8ff;
+  --ice:#c8e6ff;
+  --white:#f4f9ff;
+  --green:#2ee6a6;
+  --amber:#ffb454;
+  --red:#ff5c72;
+  --mut:#8ba6c4;
+  color-scheme:dark;
+  box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--white);
+  font:400 16.5px/1.65 "Figtree",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+h1,h2,h3,.disp{font-family:"Chakra Petch",sans-serif;margin:0;line-height:1.1}
+.mono{font-family:"JetBrains Mono",monospace}
+
+/* Intro container & atmospheric backdrop */
+#intro{
+  position:fixed;inset:0;
+  overflow-y:auto;overflow-x:hidden;
+  background:
+    radial-gradient(900px 520px at 82% -6%,rgba(30,134,230,.24),transparent 65%),
+    radial-gradient(700px 460px at 12% 18%,rgba(46,230,166,.11),transparent 65%),
+    radial-gradient(900px 600px at 50% 95%,rgba(30,90,170,.16),transparent 70%),
+    linear-gradient(180deg,#040a14 0%,#061122 50%,#040a14 100%);
+  transition:opacity .85s cubic-bezier(.22,1,.36,1),transform .85s cubic-bezier(.22,1,.36,1),filter .85s ease;
+  z-index:10;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+#intro.out{opacity:0;transform:scale(1.06);filter:blur(8px);pointer-events:none}
+#intro::before{
+  content:"";position:fixed;inset:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(63,169,255,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(63,169,255,.035) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 85% 75% at 50% 30%,#000 30%,transparent 100%);
+}
+#net{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}
+
+/* Custom scrollbar */
+#intro::-webkit-scrollbar{width:8px}
+#intro::-webkit-scrollbar-track{background:#040a14}
+#intro::-webkit-scrollbar-thumb{background:#183458;border-radius:99px}
+#intro::-webkit-scrollbar-thumb:hover{background:#28548a}
+
+/* Floating glass topbar */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  background:rgba(4,10,20,.68);
+  border-bottom:1px solid rgba(63,169,255,.14);
+}
+.topbar-in{
+  max-width:1160px;margin:0 auto;padding:12px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+}
+.brand{
+  display:flex;align-items:center;gap:10px;
+  text-decoration:none;color:var(--white);
+  font:700 .95rem "Chakra Petch",sans-serif;letter-spacing:.06em;
+}
+.brand svg{width:28px;height:28px;color:var(--green);filter:drop-shadow(0 0 8px rgba(46,230,166,.55))}
+.brand span{color:var(--blue)}
+.nav{display:flex;align-items:center;gap:22px}
+.nav a{
+  color:var(--mut);text-decoration:none;font-size:.9rem;font-weight:500;
+  transition:color .2s;position:relative;
+}
+.nav a:hover,.nav a:focus-visible{color:var(--white)}
+.nav a::after{
+  content:"";position:absolute;left:0;right:0;bottom:-4px;height:2px;
+  background:linear-gradient(90deg,var(--blue),var(--green));
+  transform:scaleX(0);transition:transform .25s;transform-origin:left;
+}
+.nav a:hover::after{transform:scaleX(1)}
+.nav-cta{
+  font:700 .82rem "Chakra Petch",sans-serif;letter-spacing:.08em;
+  padding:9px 16px;border-radius:8px;border:0;cursor:pointer;
+  background:linear-gradient(135deg,var(--blue),var(--green));color:#03131f;
+  box-shadow:0 4px 18px rgba(46,230,166,.28);transition:transform .2s,box-shadow .2s;
+}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(46,230,166,.48)}
+
+.wrap{position:relative;max-width:1160px;margin:0 auto;padding:0 24px}
+section{padding:76px 0}
+
+/* Hero */
+.hero{
+  min-height:calc(100svh - 62px);
+  display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center;
+  padding:48px 0 56px;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:7px 14px;border-radius:999px;
+  background:rgba(46,230,166,.08);
+  border:1px solid rgba(46,230,166,.3);
+  color:var(--green);font-size:13px;font-weight:600;letter-spacing:.04em;
+  margin-bottom:22px;
+}
+.dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--green);box-shadow:0 0 10px var(--green);
+  animation:pulse 2s infinite;
+}
+@keyframes pulse{50%{opacity:.3;transform:scale(.85)}}
+h1{
+  font-size:clamp(2.35rem,5.4vw,4.35rem);
+  font-weight:700;letter-spacing:-.01em;text-wrap:balance;
+}
+h1 span{
+  display:block;
+  background:linear-gradient(120deg,#7cc9ff 0%,#3fa9ff 42%,#2ee6a6 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 24px rgba(63,169,255,.22));
+}
+.sub{
+  font-size:clamp(1.05rem,2vw,1.28rem);
+  color:var(--ice);max-width:42ch;margin:20px 0 28px;opacity:.92;
+}
+.ecg-wrap{
+  position:relative;width:min(480px,100%);height:54px;margin-bottom:32px;
+  padding:8px 14px;border-radius:10px;
+  background:rgba(9,22,40,.65);border:1px solid rgba(63,169,255,.16);
+  overflow:hidden;
+}
+.ecg-wrap::before{
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 23px,rgba(63,169,255,.06) 24px);
+}
+.ecg{width:100%;height:100%;display:block}
+.ecg path{
+  fill:none;stroke:var(--green);stroke-width:2.2;
+  stroke-dasharray:640;stroke-dashoffset:640;
+  animation:ecg 3.2s linear infinite;
+  filter:drop-shadow(0 0 6px rgba(46,230,166,.8));
+}
+@keyframes ecg{60%{stroke-dashoffset:0}100%{stroke-dashoffset:-640}}
+
+.btns{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{
+  font:700 .95rem "Chakra Petch",sans-serif;letter-spacing:.08em;
+  color:var(--white);background:rgba(12,28,52,.65);
+  border:1px solid var(--line-strong);padding:14px 24px;border-radius:10px;
+  cursor:pointer;text-decoration:none;transition:all .24s cubic-bezier(.22,1,.36,1);
+  min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  backdrop-filter:blur(8px);
+}
+.btn:hover,.btn:focus-visible{
+  border-color:var(--cyan);box-shadow:0 8px 26px rgba(63,169,255,.26);
+  background:rgba(63,169,255,.14);transform:translateY(-2px);
+}
+.btn.main{
+  font-size:1.1rem;padding:17px 36px;border:0;
+  background:linear-gradient(135deg,#2d9eff 0%,#2ee6a6 100%);
+  color:#02131f;
+  box-shadow:0 10px 34px rgba(46,230,166,.32),inset 0 1px 0 rgba(255,255,255,.45);
+  position:relative;overflow:hidden;
+}
+.btn.main::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(110deg,transparent 28%,rgba(255,255,255,.55) 50%,transparent 72%);
+  transform:translateX(-125%);transition:transform .75s ease;
+}
+.btn.main:hover::after{transform:translateX(125%)}
+.btn.main:hover{
+  box-shadow:0 14px 44px rgba(46,230,166,.52);
+  transform:translateY(-2px);
+}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+
+/* Hero Holographic SOC Card */
+.soc-card{
+  position:relative;
+  border-radius:18px;
+  border:1px solid rgba(63,169,255,.28);
+  background:linear-gradient(160deg,rgba(13,34,64,.84),rgba(6,16,32,.9));
+  padding:24px;
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(16px);
+  overflow:hidden;
+}
+.soc-card::before{
+  content:"";position:absolute;top:0;left:16px;right:16px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--blue),var(--green),transparent);
+}
+.soc-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:14px;margin-bottom:18px;
+  border-bottom:1px solid rgba(63,169,255,.15);
+  font-size:12.5px;color:var(--mut);
+}
+.soc-dots{display:flex;gap:6px}
+.soc-dots i{width:9px;height:9px;border-radius:50%;display:block;background:rgba(143,168,196,.35)}
+.soc-dots i:first-child{background:#ff5c72}.soc-dots i:nth-child(2){background:#ffb454}.soc-dots i:nth-child(3){background:#2ee6a6}
+.soc-radar{
+  position:relative;display:grid;place-items:center;
+  height:184px;margin-bottom:18px;border-radius:12px;
+  background:radial-gradient(circle at center,rgba(46,230,166,.08),rgba(5,13,26,.85) 70%);
+  border:1px solid rgba(63,169,255,.14);
+  overflow:hidden;
+}
+.radar-ring{
+  position:absolute;border-radius:50%;
+  border:1px dashed rgba(63,169,255,.26);
+}
+.radar-ring.r1{width:146px;height:146px;animation:spin 24s linear infinite}
+.radar-ring.r2{width:98px;height:98px;border-color:rgba(46,230,166,.3);animation:spin 16s linear infinite reverse}
+.radar-sweep{
+  position:absolute;width:146px;height:146px;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(46,230,166,.28),transparent 65deg);
+  animation:spin 4.5s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.radar-shield{position:relative;z-index:2;width:54px;height:54px;color:var(--green);filter:drop-shadow(0 0 14px rgba(46,230,166,.55))}
+.soc-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.soc-m{
+  background:rgba(5,13,26,.65);border:1px solid rgba(63,169,255,.14);
+  border-radius:10px;padding:10px 12px;
+}
+.soc-m span{display:block;font-size:11.5px;color:var(--mut)}
+.soc-m strong{font:700 1.05rem "Chakra Petch",sans-serif;color:var(--white)}
+.soc-m strong.ok{color:var(--green)}.soc-m strong.warn{color:var(--amber)}
+.soc-nodes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.soc-node{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 11px;border-radius:8px;
+  background:rgba(255,255,255,.025);border:1px solid rgba(63,169,255,.12);
+  font-size:12.5px;color:var(--ice);
+}
+.soc-node i{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.soc-node.safe i{background:var(--green);box-shadow:0 0 8px var(--green)}
+
+/* Section headers */
+.sec-head{margin-bottom:32px}
+.eyebrow{
+  display:inline-block;
+  font:600 .78rem "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--green);margin-bottom:8px;
+}
+h2{font-size:clamp(1.7rem,3.6vw,2.45rem);font-weight:700;letter-spacing:.01em}
+
+/* Glass cards & panels */
+.panel{
+  position:relative;
+  border:1px solid var(--line);
+  background:linear-gradient(160deg,rgba(13,34,64,.76),rgba(7,18,36,.84));
+  border-radius:14px;padding:24px;
+  backdrop-filter:blur(12px);
+  box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.story{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:start}
+.story-copy p{margin:0 0 18px;color:#d6e6f7;max-width:60ch;font-size:1.03rem}
+.story-copy p:last-child{margin-bottom:0}
+.mon-title{
+  display:flex;align-items:center;justify-content:space-between;
+  font:600 .8rem "JetBrains Mono",monospace;color:var(--ice);
+  margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(63,169,255,.18);
+}
+.mon{display:grid;gap:12px;font-size:14.5px;color:var(--mut)}
+.mon-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 10px;border-radius:8px;
+  background:rgba(4,10,20,.45);border:1px solid rgba(63,169,255,.08);
+}
+.mon-row b{font-weight:600;color:var(--green);font-family:"JetBrains Mono",monospace;font-size:13px}
+.mon-row b.w{color:var(--amber)}.mon-row b.r{color:var(--red)}
+
+/* Goals */
+.goals{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.goal{
+  position:relative;overflow:hidden;
+  border:1px solid var(--line);border-radius:14px;padding:28px 24px;
+  background:linear-gradient(170deg,rgba(12,30,58,.72),rgba(7,17,34,.82));
+  transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s;
+  backdrop-filter:blur(10px);
+}
+.goal::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--blue),var(--green));opacity:.4;transition:opacity .3s;
+}
+.goal:hover{border-color:var(--blue);box-shadow:0 18px 40px rgba(10,40,80,.45),0 0 24px rgba(63,169,255,.18);transform:translateY(-5px)}
+.goal:hover::before{opacity:1}
+.goal-ico{
+  width:52px;height:52px;border-radius:12px;display:grid;place-items:center;
+  background:rgba(63,169,255,.12);border:1px solid rgba(63,169,255,.26);
+  margin-bottom:18px;color:var(--cyan);
+}
+.goal-ico svg{width:28px;height:28px;filter:drop-shadow(0 0 8px rgba(56,232,255,.45))}
+.goal .n{
+  position:absolute;top:20px;right:22px;
+  font:700 2rem "Chakra Petch",sans-serif;color:rgba(63,169,255,.16);
+}
+.goal h3{font-size:1.18rem;margin-bottom:10px;color:var(--white)}
+.goal p{margin:0;color:var(--mut);font-size:15px}
+
+/* Controls */
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px}
+.key{
+  display:flex;gap:16px;align-items:center;
+  border:1px solid var(--line);border-radius:12px;padding:18px 16px;
+  background:rgba(10,25,47,.68);backdrop-filter:blur(8px);
+  transition:border-color .25s,transform .25s;
+}
+.key:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+.caps{display:flex;gap:5px;flex:none;min-width:78px;justify-content:center}
+kbd{
+  font:700 .9rem "Chakra Petch",sans-serif;min-width:34px;height:34px;padding:0 9px;
+  display:grid;place-items:center;
+  border:1px solid rgba(63,169,255,.65);border-bottom-width:3px;border-radius:7px;
+  background:linear-gradient(180deg,#12335d,#0a203e);color:var(--ice);
+  box-shadow:0 4px 12px rgba(0,0,0,.35),0 0 10px rgba(63,169,255,.2);
+  animation:glow 3.4s infinite;
+}
+kbd:nth-child(2){animation-delay:.3s}kbd:nth-child(3){animation-delay:.6s}kbd:nth-child(4){animation-delay:.9s}
+@keyframes glow{50%{box-shadow:0 4px 12px rgba(0,0,0,.35),0 0 18px rgba(63,169,255,.6)}}
+.key svg{width:30px;height:30px;color:var(--cyan)}
+.key span{font-size:15px;color:#d6e6f7;line-height:1.4}
+
+/* Rooms / Sectors */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+.room{
+  border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(11,29,56,.85),rgba(7,17,34,.92));
+  transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s;
+}
+.room:hover{
+  border-color:var(--green);transform:translateY(-5px);
+  box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 26px rgba(46,230,166,.16);
+}
+.room-art{
+  position:relative;
+  background:radial-gradient(circle at 50% 35%,#103360,#071428);
+  border-bottom:1px solid rgba(63,169,255,.15);
+}
+.room-tag{
+  position:absolute;top:10px;left:12px;
+  font:600 .7rem "JetBrains Mono",monospace;letter-spacing:.08em;
+  padding:3px 8px;border-radius:6px;
+  background:rgba(4,10,20,.75);border:1px solid rgba(63,169,255,.3);color:var(--ice);
+}
+.room svg{display:block;width:100%;height:auto}
+.room-body{padding:16px 20px 18px}
+.room h3{font-size:1.1rem;color:var(--white)}
+.room p{margin:6px 0 0;font-size:14.5px;color:var(--mut)}
+
+/* CTA */
+.cta{
+  text-align:center;margin:28px 0 36px;padding:56px 28px;
+  border-radius:20px;border:1px solid rgba(63,169,255,.24);
+  background:radial-gradient(circle at 50% 0%,rgba(46,230,166,.14),rgba(10,25,47,.72) 65%);
+  box-shadow:0 20px 50px rgba(0,0,0,.4);
+}
+.cta h2{margin-bottom:10px}
+.cta p{color:var(--ice);margin:0 auto 28px;max-width:44ch;opacity:.9}
+.cta .btns{justify-content:center}
+
+footer{
+  text-align:center;color:var(--mut);font-size:13.5px;
+  padding:16px 0 42px;border-top:1px solid rgba(63,169,255,.1);
+}
+
+/* Scroll reveal */
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* 3D Game Overlay & HUD */
+#game{position:fixed;inset:0;display:none;z-index:5;background:#071324;user-select:none}
+#game canvas{display:block}
+#hud{
+  position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;pointer-events:none;
+}
+.hud-box{
+  pointer-events:auto;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  background:rgba(5,13,26,.78);backdrop-filter:blur(12px);
+  border:1px solid rgba(63,169,255,.28);padding:10px 16px;border-radius:12px;
+  font:600 .92rem "Chakra Petch",sans-serif;
+  box-shadow:0 10px 28px rgba(0,0,0,.4);
+}
+.hud-stat{display:flex;align-items:center;gap:7px}
+.hud-stat b{color:var(--green);font-size:1.05rem}
+.hud-bar{width:96px;height:7px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.hud-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .35s ease}
+.hud-nodes{display:flex;gap:6px;align-items:center}
+.hud-dot{width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 8px rgba(255,92,114,.7);transition:.3s}
+.hud-dot.ok{background:var(--green);box-shadow:0 0 8px rgba(46,230,166,.8)}
+.hud-sector{color:var(--cyan);font:600 .85rem "JetBrains Mono",monospace}
+
+#cross{
+  position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;
+  border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.25);
+  box-shadow:0 0 8px rgba(0,0,0,.5);transition:transform .18s,border-color .18s,background .18s;
+  pointer-events:none;
+}
+#cross.hot{transform:scale(1.6);border-color:var(--green);background:rgba(46,230,166,.35)}
+
+#prompt,#hint{
+  position:absolute;left:50%;transform:translateX(-50%);
+  background:rgba(5,13,26,.85);backdrop-filter:blur(12px);
+  border:1px solid rgba(63,169,255,.45);padding:11px 20px;border-radius:12px;
+  font-size:15px;text-align:center;max-width:92vw;
+  box-shadow:0 12px 32px rgba(0,0,0,.45);
+}
+#prompt{
+  bottom:20%;display:none;border-color:var(--green);
+  align-items:center;gap:10px;font-weight:600;color:var(--white);
+}
+#prompt kbd{min-width:28px;height:28px;font-size:.82rem;animation:none}
+#hint{
+  bottom:calc(22px + env(safe-area-inset-bottom,0px));
+  color:var(--ice);display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;
+}
+.hint-btn{
+  font:700 .8rem "Chakra Petch",sans-serif;letter-spacing:.06em;
+  padding:7px 13px;border-radius:8px;border:1px solid rgba(63,169,255,.4);
+  background:rgba(63,169,255,.14);color:var(--white);cursor:pointer;transition:.2s;
+}
+.hint-btn:hover{background:rgba(63,169,255,.28);border-color:var(--cyan)}
+.hint-btn.pri{background:linear-gradient(135deg,var(--blue),var(--green));color:#02131f;border:0}
+
+/* Investigation Terminal Panel */
+#panel{
+  position:absolute;inset:0;background:rgba(3,8,18,.78);backdrop-filter:blur(8px);
+  display:none;place-items:center;padding:20px;overflow-y:auto;z-index:12;
+}
+#panel .panel{
+  max-width:600px;width:100%;
+  background:linear-gradient(170deg,#0c213f,#071426);
+  border:1px solid rgba(63,169,255,.35);
+  box-shadow:0 28px 70px rgba(0,0,0,.65);
+}
+.term-top{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid rgba(63,169,255,.2);
+  font:600 .76rem "JetBrains Mono",monospace;color:var(--amber);letter-spacing:.08em;
+}
+.term-top.ok{color:var(--green)}.term-top.bad{color:var(--red)}
+#panel h2{font-size:1.5rem;margin-bottom:10px;color:var(--white)}
+.alert-box{
+  padding:13px 15px;border-radius:10px;margin-bottom:16px;
+  background:rgba(255,92,114,.09);border:1px solid rgba(255,92,114,.3);
+  color:#ffd7dd;font-size:15px;
+}
+.alert-box.ok{background:rgba(46,230,166,.1);border-color:rgba(46,230,166,.35);color:#d7fff0}
+#panel p.q{margin:0 0 14px;color:var(--ice);font-weight:500}
+#panel .opt{
+  display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;
+  margin-bottom:10px;padding:14px 16px;border-radius:10px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(63,169,255,.24);
+  color:var(--white);font:500 15.5px/1.45 "Figtree",sans-serif;cursor:pointer;
+  transition:all .2s;
+}
+#panel .opt:hover,#panel .opt:focus-visible{
+  border-color:var(--cyan);background:rgba(63,169,255,.14);transform:translateX(4px);
+}
+#panel .opt span.let{
+  flex:none;width:26px;height:26px;border-radius:6px;display:grid;place-items:center;
+  background:rgba(63,169,255,.16);border:1px solid rgba(63,169,255,.4);
+  font:700 .85rem "Chakra Petch",sans-serif;color:var(--cyan);
+}
+#panel .btn{width:100%;margin-top:6px}
+#panel .ok-btn{border-color:var(--green);background:rgba(46,230,166,.15);color:var(--white)}
+#panel .bad-btn{border-color:var(--red);background:rgba(255,92,114,.14);color:var(--white)}
+
+/* Modal & Toast */
+.modal{position:fixed;inset:0;background:rgba(3,8,18,.82);backdrop-filter:blur(8px);display:none;place-items:center;padding:22px;z-index:25}
+.modal.on{display:grid}
+.modal .panel{max-width:480px;width:100%;background:linear-gradient(170deg,#0c213f,#071426)}
+.modal h2{font-size:1.55rem;margin-bottom:12px}
+.modal p{color:#d3e4f6;margin:0 0 22px}
+.toast{
+  position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);background:#0a1a30;border:1px solid var(--green);
+  padding:12px 20px;border-radius:10px;font-size:14px;display:none;z-index:30;max-width:92vw;
+  box-shadow:0 12px 32px rgba(0,0,0,.5);
+}
+
+@media(max-width:940px){
+  .hero{grid-template-columns:1fr;min-height:auto;padding:42px 0}
+  .story{grid-template-columns:1fr}
+  .goals{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .nav a{display:none}
+  section{padding:52px 0}
+  .btn.main{width:100%}
+  .hud-sector{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .ecg path{stroke-dashoffset:0}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div id="intro">
+<canvas id="net" aria-hidden="true"></canvas>
+
+<nav class="topbar" aria-label="Navegação principal">
+  <div class="topbar-in">
+    <a class="brand" href="#topo">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M24 4 7 10v12c0 11 7 18 17 22 10-4 17-11 17-22V10z"/><path d="M24 15v16M16 23h16" stroke-linecap="round"/></svg>
+      CYBER<span>MED</span>
+    </a>
+    <div class="nav">
+      <a href="#missao">Missão</a>
+      <a href="#objetivos">Objetivos</a>
+      <a href="#como">Controles</a>
+      <a href="#setores">Setores</a>
+      <button class="nav-cta" id="navStart">INICIAR</button>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap" id="topo">
+
+<header class="hero">
+  <div>
+    <div class="hero-badge"><i class="dot"></i>MONITORAMENTO ATIVO · REDE HOSPITALAR</div>
+    <h1>Simulador de <span>Cibersegurança Hospitalar</span></h1>
+    <p class="sub">Proteja os sistemas críticos. Identifique ameaças digitais. Mantenha o hospital seguro em tempo real.</p>
+    <div class="ecg-wrap" aria-hidden="true">
+      <svg class="ecg" viewBox="0 0 520 56" preserveAspectRatio="none"><path d="M0 30H120l14-6 10 6h22l12-26 16 48 12-22h28l10-6 12 6H520"/></svg>
+    </div>
+    <div class="btns">
+      <button class="btn main" id="start">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        INICIAR MISSÃO
+      </button>
+      <a class="btn" href="#como">COMO JOGAR</a>
+      <button class="btn" id="credBtn">CRÉDITOS</button>
+    </div>
+  </div>
+
+  <aside class="soc-card" aria-label="Painel tático da rede hospitalar">
+    <div class="soc-head">
+      <div class="soc-dots"><i></i><i></i><i></i></div>
+      <span class="mono">SOC-MED // TERMINAL 01</span>
+    </div>
+    <div class="soc-radar" aria-hidden="true">
+      <div class="radar-ring r1"></div>
+      <div class="radar-ring r2"></div>
+      <div class="radar-sweep"></div>
+      <svg class="radar-shield" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M24 4 7 10v12c0 11 7 18 17 22 10-4 17-11 17-22V10z"/><path d="M24 15v16M16 23h16" stroke-linecap="round"/></svg>
+    </div>
+    <div class="soc-metrics">
+      <div class="soc-m"><span>DISPOSITIVOS</span><strong>50 ativos</strong></div>
+      <div class="soc-m"><span>INCIDENTES</span><strong class="warn">6 alertas</strong></div>
+      <div class="soc-m"><span>INTEGRIDADE</span><strong class="ok">94.2%</strong></div>
+    </div>
+    <div class="soc-nodes">
+      <div class="soc-node"><span>01 · Recepção</span><i></i></div>
+      <div class="soc-node"><span>02 · Centro de TI</span><i></i></div>
+      <div class="soc-node"><span>03 · Wi-Fi / Rede</span><i></i></div>
+      <div class="soc-node"><span>04 · UTI</span><i></i></div>
+      <div class="soc-node"><span>05 · Cirúrgico</span><i></i></div>
+      <div class="soc-node"><span>06 · Farmácia</span><i></i></div>
+    </div>
+  </aside>
+</header>
+
+<section id="missao" class="reveal">
+  <div class="sec-head">
+    <span class="eyebrow">// BRIEFING OPERACIONAL</span>
+    <h2>Sua missão</h2>
+  </div>
+  <div class="story">
+    <div class="story-copy">
+      <p>Você foi convocado para atuar como responsável pela segurança digital de um hospital. Diversos equipamentos estão conectados à rede e alguns apresentam possíveis vulnerabilidades.</p>
+      <p>Sua missão é explorar o hospital em primeira pessoa, investigar os dispositivos, identificar falhas de segurança, reconhecer ameaças cibernéticas e escolher as melhores medidas de proteção.</p>
+      <p>Cada decisão é importante. A segurança dos dados dos pacientes e a continuidade dos serviços hospitalares dependem diretamente das suas escolhas.</p>
+    </div>
+    <aside class="panel" aria-label="Painel de monitoramento ilustrativo">
+      <div class="mon-title"><span>TELEMETRIA DA REDE</span><span style="color:var(--green)">● AO VIVO</span></div>
+      <div class="mon">
+        <div class="mon-row"><span>Servidores</span><b>12 online</b></div>
+        <div class="mon-row"><span>Equipamentos médicos</span><b>38 conectados</b></div>
+        <div class="mon-row"><span>Alertas de rede</span><b class="w">6 em análise</b></div>
+        <div class="mon-row"><span>Dispositivos vulneráveis</span><b class="r">a descobrir</b></div>
+        <div class="mon-row"><span>Dados de pacientes</span><b>sob sua proteção</b></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="objetivos" class="reveal">
+  <div class="sec-head">
+    <span class="eyebrow">// DIRETRIZES DA MISSÃO</span>
+    <h2>Objetivos</h2>
+  </div>
+  <div class="goals">
+    <article class="goal"><span class="n">01</span>
+      <div class="goal-ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="m30 30 12 12M21 15v6l4 3"/></svg></div>
+      <h3>Identificar vulnerabilidades</h3><p>Investigue computadores, servidores, roteadores e equipamentos médicos para encontrar falhas de segurança.</p></article>
+    <article class="goal"><span class="n">02</span>
+      <div class="goal-ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 5 3 41h42z"/><path d="M24 19v10M24 35v.5"/></svg></div>
+      <h3>Reconhecer ameaças</h3><p>Analise alertas e descubra possíveis ataques, invasões, malware, phishing e vazamentos de dados.</p></article>
+    <article class="goal"><span class="n">03</span>
+      <div class="goal-ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4 7 10v12c0 11 7 18 17 22 10-4 17-11 17-22V10z"/><path d="m16 24 6 6 11-12"/></svg></div>
+      <h3>Selecionar medidas de proteção</h3><p>Escolha soluções adequadas para proteger os equipamentos e a infraestrutura digital do hospital.</p></article>
+  </div>
+</section>
+
+<section id="como" class="reveal">
+  <div class="sec-head">
+    <span class="eyebrow">// COMANDOS DE OPERAÇÃO</span>
+    <h2>Como jogar</h2>
+  </div>
+  <div class="keys">
+    <div class="key"><div class="caps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>Movimentar o personagem</span></div>
+    <div class="key"><div class="caps"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="14" height="24" rx="7"/><path d="M14 2v9M7 11h14"/></svg></div><span><b>Mouse</b> · olhar ao redor</span></div>
+    <div class="key"><div class="caps"><kbd>SHIFT</kbd></div><span>Correr pelo corredor</span></div>
+    <div class="key"><div class="caps"><kbd>E</kbd></div><span>Investigar equipamentos e interagir</span></div>
+    <div class="key"><div class="caps"><kbd>ESC</kbd></div><span>Pausar e liberar o mouse</span></div>
+  </div>
+</section>
+
+<section id="setores" class="reveal">
+  <div class="sec-head">
+    <span class="eyebrow">// MAPA DA INFRAESTRUTURA</span>
+    <h2>Setores do hospital</h2>
+  </div>
+  <div class="rooms" id="rooms"></div>
+</section>
+
+<section class="cta reveal">
+  <span class="eyebrow">// PRONTO PARA A AÇÃO</span>
+  <h2>O hospital está esperando</h2>
+  <p>Entre na ala principal, localize os seis pontos críticos e neutralize cada vulnerabilidade.</p>
+  <div class="btns"><button class="btn main" id="start2">INICIAR MISSÃO</button></div>
+</section>
+
+<footer>Simulador de Cibersegurança Hospitalar · Treinamento Interativo de Segurança Digital</footer>
+</div>
+</div>
+
+<div id="game">
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-stat">PONTOS <b id="sc">0</b></div>
+      <div class="hud-stat">
+        <span><span id="pr">0</span>/6 RESOLVIDOS</span>
+        <div class="hud-bar"><i id="bar"></i></div>
+      </div>
+      <div class="hud-nodes" id="hudDots" aria-hidden="true"></div>
+    </div>
+    <div class="hud-box">
+      <span class="hud-sector" id="sectorLabel">ALA · RECEPÇÃO</span>
+    </div>
+  </div>
+  <div id="cross"></div>
+  <div id="prompt"></div>
+  <div id="hint">
+    <span>Clique na tela para controlar a câmera · WASD move · Shift corre · E investiga</span>
+    <button class="hint-btn pri" id="resumeBtn">RETOMAR</button>
+    <button class="hint-btn" id="menuBtn">VOLTAR AO INÍCIO</button>
+  </div>
+  <div id="panel"></div>
+</div>
+
+<div class="modal" id="cred" role="dialog" aria-modal="true" aria-labelledby="ct">
+  <div class="panel">
+    <div class="term-top" style="color:var(--cyan)"><span>INFORMAÇÕES DO PROJETO</span><span>v2.0</span></div>
+    <h2 id="ct">Créditos</h2>
+    <p>Edite este texto com a equipe, a instituição e as ferramentas usadas no projeto.</p>
+    <button class="btn" id="credClose">FECHAR</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Setores: miniaturas ilustrativas em SVG */
+const S=[
+["Recepção","Primeiro contato: computadores de cadastro e rede Wi-Fi de visitantes.",'<rect x="30" y="80" width="150" height="26" rx="4" fill="#0d2b4e"/><rect x="60" y="58" width="34" height="22" rx="2" fill="#133d6e"/><path d="M200 40v66M200 40h40v66M215 60h10"/><circle cx="270" cy="50" r="10"/><path d="M262 106V80a8 8 0 0 1 16 0v26"/>'],
+["Centro de TI","Servidores, roteadores e o coração da rede.",'<rect x="30" y="24" width="52" height="82" rx="3" fill="#0d2b4e"/><rect x="96" y="24" width="52" height="82" rx="3" fill="#0d2b4e"/><rect x="162" y="24" width="52" height="82" rx="3" fill="#0d2b4e"/><path d="M40 42h32M40 58h32M40 74h32M106 42h32M106 58h32M172 42h32M172 58h32M172 74h32"/><path d="M230 70h50M255 70V40" /><circle cx="255" cy="36" r="5" stroke="#2ee6a6"/>'],
+["UTI","Monitores e bombas de infusão conectados.",'<rect x="30" y="64" width="110" height="34" rx="4" fill="#0d2b4e"/><rect x="30" y="52" width="26" height="12"/><rect x="170" y="30" width="100" height="62" rx="4" fill="#0d2b4e"/><path d="M180 66h18l6-18 10 34 8-16h12l6-6h22" stroke="#2ee6a6"/>'],
+["Centro cirúrgico","Equipamentos críticos que não podem parar.",'<rect x="50" y="68" width="140" height="22" rx="4" fill="#0d2b4e"/><path d="M70 90v18M170 90v18M120 18v26"/><circle cx="120" cy="52" r="20"/><rect x="215" y="40" width="64" height="50" rx="3" fill="#0d2b4e"/><path d="M225 56h44M225 70h30" stroke="#2ee6a6"/>'],
+["Enfermaria","Prontuários eletrônicos e dispositivos ao lado do leito.",'<rect x="24" y="66" width="76" height="30" rx="4" fill="#0d2b4e"/><rect x="120" y="66" width="76" height="30" rx="4" fill="#0d2b4e"/><rect x="216" y="66" width="68" height="30" rx="4" fill="#0d2b4e"/><path d="M34 66V50h22v16M130 66V50h22v16"/><rect x="236" y="30" width="30" height="24" rx="2" stroke="#2ee6a6"/>'],
+["Farmácia hospitalar","Estoque controlado e sistemas de dispensação.",'<path d="M24 28h262M24 62h262M24 96h262"/><path d="M50 28v34M110 28v34M170 28v34M230 28v34M80 62v34M140 62v34M200 62v34"/><path d="M255 76v14M248 83h14" stroke="#2ee6a6"/>']];
+rooms.innerHTML=S.map((s,i)=>`<article class="room"><div class="room-art"><span class="room-tag">SETOR 0${i+1}</span><svg viewBox="0 0 310 130" fill="none" stroke="#3fa9ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Ilustração: ${s[0]}"><g opacity=".18" stroke="#3fa9ff" stroke-width="1"><path d="M0 32h310M0 64h310M0 96h310M62 0v130M124 0v130M186 0v130M248 0v130"/></g>${s[2]}<path d="M0 118h310" stroke="#2ee6a6" stroke-opacity=".55"/></svg></div><div class="room-body"><h3>${s[0]}</h3><p>${s[1]}</p></div></article>`).join("");
+
+/* Scroll reveal */
+const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");obs.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll(".reveal").forEach(el=>obs.observe(el));
+
+/* Rede animada com brilho suave */
+const cv=document.getElementById("net"),cx=cv.getContext("2d");let W,H,P=[],mx=-999,my=-999;
+function size(){const d=devicePixelRatio||1;W=cv.width=innerWidth*d;H=cv.height=innerHeight*d;cx.setTransform(d,0,d,d,0,0);W=innerWidth;H=innerHeight;
+ P=Array.from({length:Math.min(76,Math.floor(W*H/14500))},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.34,vy:(Math.random()-.5)*.34,s:Math.random()<.22}))}
+addEventListener("resize",size);size();
+document.getElementById("intro").addEventListener("mousemove",e=>{mx=e.clientX;my=e.clientY});
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;let run=true;
+function frame(){if(!run)return;cx.clearRect(0,0,W,H);
+ for(const p of P){if(!calm){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1}}
+ for(let i=0;i<P.length;i++){
+  const a=P[i],dm=Math.hypot(a.x-mx,a.y-my);
+  if(dm<170){cx.strokeStyle=`rgba(46,230,166,${.28*(1-dm/170)})`;cx.lineWidth=1;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(mx,my);cx.stroke()}
+  for(let j=i+1;j<P.length;j++){const b=P[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+   if(d<155){cx.strokeStyle=`rgba(63,169,255,${.24*(1-d/155)})`;cx.lineWidth=1;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}
+ }
+ const t=Date.now()/600;
+ for(const p of P){
+  if(p.s){cx.fillStyle="rgba(46,230,166,.16)";cx.beginPath();cx.arc(p.x,p.y,8,0,7);cx.fill()}
+  cx.fillStyle=p.s?`rgba(46,230,166,${.6+.4*Math.sin(t+p.x)})`:"rgba(191,227,255,.55)";
+  cx.beginPath();cx.arc(p.x,p.y,p.s?3.1:1.8,0,7);cx.fill();
+ }
+ requestAnimationFrame(frame)}
+frame();
+
+/* Toast */
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.k);toast.k=setTimeout(()=>t.style.display="none",5000)}
+
+/* Dados dos 6 dispositivos vulneráveis */
+const DEV=[
+["Computador da recepção","O sistema de cadastro ainda usa a senha padrão “admin”.","Trocar a senha e ativar verificação em duas etapas","Deixar como está, ninguém de fora entra aqui","Desligar toda a rede do hospital",1,-6,.85,"pc","RECEPÇÃO"],
+["Servidor de prontuários","Está há 14 meses sem atualizações de segurança.","Aplicar as atualizações e manter backups testados","Apenas reiniciar o servidor","Compartilhar o acesso por e-mail para facilitar",-1,-14,1.9,"server","CENTRO DE TI"],
+["Roteador do Wi-Fi","A rede de visitantes está junto da rede dos equipamentos médicos.","Separar as redes (segmentação) e restringir o acesso","Colocar uma senha mais curta no Wi-Fi","Deixar tudo na mesma rede",1,-22,.9,"router","REDE & WI-FI"],
+["Monitor da UTI","O firmware está desatualizado e o aparelho está acessível pela internet.","Isolar da internet e atualizar o firmware","Esconder o nome do aparelho","Esperar o primeiro incidente",-1,-30,1.15,"icu","UTI"],
+["E-mail do centro cirúrgico","Uma mensagem urgente pede a senha do sistema por um link estranho.","Não clicar, reportar à equipe de TI e apagar","Clicar para conferir","Encaminhar para todos os colegas",1,-38,.85,"mail","CENTRO CIRÚRGICO"],
+["Estação da farmácia","Um pendrive desconhecido está plugado no computador.","Remover, analisar com antivírus e bloquear portas USB","Abrir os arquivos para descobrir de quem é","Copiar tudo para o servidor",-1,-46,.85,"usb","FARMÁCIA"]];
+
+/* Texturas procedurais para o Hospital 3D */
+function makeFloorTex(){
+ const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+ g.fillStyle="#b8cde0";g.fillRect(0,0,256,256);
+ g.fillStyle="#c8daea";g.fillRect(2,2,124,124);g.fillRect(130,130,124,124);
+ g.strokeStyle="rgba(25,58,95,.22)";g.lineWidth=2;g.strokeRect(0,0,256,256);
+ g.beginPath();g.moveTo(128,0);g.lineTo(128,256);g.moveTo(0,128);g.lineTo(256,128);g.stroke();
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,28);return t;
+}
+function makeWallTex(){
+ const c=document.createElement("canvas");c.width=256;c.height=256;const g=c.getContext("2d");
+ g.fillStyle="#dbe8f4";g.fillRect(0,0,256,256);
+ g.fillStyle="#b9cfe3";g.fillRect(0,178,256,78);
+ g.fillStyle="#244a72";g.fillRect(0,174,256,6);
+ g.strokeStyle="rgba(20,50,85,.14)";g.lineWidth=2;g.beginPath();g.moveTo(128,0);g.lineTo(128,256);g.stroke();
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(16,1);return t;
+}
+function makeSignTex(title,sub){
+ const c=document.createElement("canvas");c.width=512;c.height=160;const g=c.getContext("2d");
+ g.fillStyle="#07182d";g.fillRect(0,0,512,160);
+ g.strokeStyle="#3fa9ff";g.lineWidth=6;g.strokeRect(6,6,500,148);
+ g.fillStyle="#2ee6a6";g.fillRect(24,34,12,92);
+ g.fillStyle="#f2f8ff";g.font="bold 44px 'Chakra Petch',sans-serif";g.fillText(title,54,82);
+ g.fillStyle="#8fd0ff";g.font="600 24px 'Figtree',sans-serif";g.fillText(sub,54,122);
+ return new THREE.CanvasTexture(c);
+}
+function makeScreenTex(kind){
+ const c=document.createElement("canvas");c.width=256;c.height=160;const g=c.getContext("2d");
+ g.fillStyle="#071526";g.fillRect(0,0,256,160);
+ if(kind==="icu"){
+  g.strokeStyle="#2ee6a6";g.lineWidth=4;g.beginPath();
+  g.moveTo(10,95);g.lineTo(65,95);g.lineTo(80,55);g.lineTo(95,125);g.lineTo(112,80);g.lineTo(128,95);g.lineTo(246,95);g.stroke();
+  g.fillStyle="#ff5c72";g.font="bold 22px monospace";g.fillText("ALERTA FIRMWARE",18,36);
+ }else if(kind==="mail"){
+  g.fillStyle="#ff5c72";g.fillRect(16,16,224,30);
+  g.fillStyle="#fff";g.font="bold 18px sans-serif";g.fillText("PHISHING DETECTADO",26,37);
+  g.strokeStyle="#ffb454";g.lineWidth=3;g.strokeRect(48,66,160,72);
+  g.beginPath();g.moveTo(48,66);g.lineTo(128,108);g.lineTo(208,66);g.stroke();
+ }else{
+  g.fillStyle="#18385c";g.fillRect(14,14,228,24);
+  g.fillStyle="#3fa9ff";g.fillRect(14,50,150,14);g.fillRect(14,74,200,14);
+  g.fillStyle="#ff5c72";g.fillRect(14,104,130,26);
+  g.fillStyle="#fff";g.font="bold 15px monospace";g.fillText("! VULNERAVEL",22,122);
+ }
+ return new THREE.CanvasTexture(c);
+}
+
+/* Hospital 3D */
+window.startGame=function(){
+ const box=document.getElementById("game");box.style.display="block";
+ if(window.__G){window.__G.resume();return;}
+
+ const R=new THREE.WebGLRenderer({antialias:true});
+ R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));
+ R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.08;
+ box.prepend(R.domElement);
+
+ const sc=new THREE.Scene();
+ sc.background=new THREE.Color(0x071426);
+ sc.fog=new THREE.FogExp2(0x071426,.042);
+
+ const cam=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,75);
+ cam.position.set(0,1.66,0);cam.rotation.order="YXZ";
+
+ const M=(c,e,r=.6,m=.1)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:e||0});
+ const add=(geo,mat,x,y,z)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);sc.add(o);return o};
+
+ const L=54,cz=-L/2+1;
+ const floorTex=makeFloorTex(),wallTex=makeWallTex();
+ add(new THREE.BoxGeometry(5.4,.12,L),new THREE.MeshStandardMaterial({map:floorTex,roughness:.32,metalness:.08}),0,0,cz);
+ add(new THREE.BoxGeometry(5.4,.12,L),M(0xe6f1fa,0,.8),0,3.15,cz);
+ const wallMat=new THREE.MeshStandardMaterial({map:wallTex,roughness:.65});
+ add(new THREE.BoxGeometry(.14,3.15,L),wallMat,-2.7,1.57,cz);
+ add(new THREE.BoxGeometry(.14,3.15,L),wallMat,2.7,1.57,cz);
+ add(new THREE.BoxGeometry(5.4,3.15,.14),wallMat,0,1.57,-L+1);
+ add(new THREE.BoxGeometry(5.4,3.15,.14),wallMat,0,1.57,2);
+
+ /* Frisos de LED e arcos estruturais */
+ add(new THREE.BoxGeometry(.08,.1,L),M(0x2ee6a6,0x10a875,.3),-2.6,1.02,cz);
+ add(new THREE.BoxGeometry(.08,.1,L),M(0x2ee6a6,0x10a875,.3),2.6,1.02,cz);
+ add(new THREE.BoxGeometry(.06,.05,L),M(0x3fa9ff,0x1c75c9,.3),-2.62,.08,cz);
+ add(new THREE.BoxGeometry(.06,.05,L),M(0x3fa9ff,0x1c75c9,.3),2.62,.08,cz);
+
+ for(let z=-3;z>-L;z-=6){
+  add(new THREE.BoxGeometry(1.8,.06,.55),M(0xffffff,0xcbe7ff,.2),0,3.07,z);
+  add(new THREE.BoxGeometry(5.3,.16,.18),M(0x88a7c4,0,.4),0,3.04,z-3);
+ }
+
+ /* Iluminação equilibrada */
+ sc.add(new THREE.HemisphereLight(0xdff2ff,0x1d3552,.95));
+ [-6,-18,-30,-42].forEach(z=>{const p=new THREE.PointLight(0xcbe8ff,.75,20,1.5);p.position.set(0,2.75,z);sc.add(p)});
+
+ /* Portas envidraçadas laterais */
+ const doorFrame=M(0x3a5b7c,0,.4,.5),doorGlass=new THREE.MeshStandardMaterial({color:0x66b8ff,roughness:.15,metalness:.2,transparent:true,opacity:.35});
+ for(let z=-10;z>-L;z-=8){
+  [-1,1].forEach(s=>{
+   add(new THREE.BoxGeometry(.08,2.25,1.25),doorFrame,s*2.63,1.12,z);
+   add(new THREE.BoxGeometry(.1,1.95,.95),doorGlass,s*2.61,1.15,z);
+   add(new THREE.BoxGeometry(.12,.35,.06),M(0xcfe5f7,0,.2,.8),s*2.55,1.05,z-.35);
+  });
+ }
+
+ /* Equipamentos 3D detalhados */
+ const dotsWrap=document.getElementById("hudDots");
+ dotsWrap.innerHTML=DEV.map(()=>'<i class="hud-dot"></i>').join("");
+ const hudDots=dotsWrap.querySelectorAll(".hud-dot");
+
+ const items=DEV.map((d,idx)=>{
+  const side=d[5],x=side*2.05,z=d[6],kind=d[8];
+  const g=new THREE.Group();g.position.set(x,0,z);
+
+  /* Placa do setor na parede */
+  const sign=new THREE.Mesh(new THREE.BoxGeometry(.05,.4,.95),new THREE.MeshStandardMaterial({map:makeSignTex(d[9],"SETOR 0"+(idx+1)),emissive:0x102844,roughness:.3}));
+  sign.position.set(side*.56,2.1,0);g.add(sign);
+
+  if(kind==="server"){
+   const rack=new THREE.Mesh(new THREE.BoxGeometry(.82,1.9,.82),M(0x132236,0,.45,.6));
+   rack.position.y=.95;g.add(rack);
+   for(let r=0;r<5;r++){
+    const bay=new THREE.Mesh(new THREE.BoxGeometry(.84,.16,.7),M(0x1f3652,0,.4));
+    bay.position.set(0,.38+r*.3,0);g.add(bay);
+    const blink=new THREE.Mesh(new THREE.BoxGeometry(.08,.05,.18),M(0x3fa9ff,0x3fa9ff));
+    blink.position.set(-side*.41,.38+r*.3,.2);g.add(blink);
+   }
+  }else{
+   /* Bancada/mesa hospitalar */
+   const top=new THREE.Mesh(new THREE.BoxGeometry(.85,.08,1.1),M(0xd7e7f5,0,.35,.15));
+   top.position.y=.82;g.add(top);
+   const base=new THREE.Mesh(new THREE.BoxGeometry(.7,.8,.92),M(0x1c314b,0,.6,.2));
+   base.position.y=.41;g.add(base);
+
+   if(kind==="router"){
+    const boxR=new THREE.Mesh(new THREE.BoxGeometry(.38,.1,.52),M(0x162940,0,.4,.5));
+    boxR.position.y=.91;g.add(boxR);
+    [-.16,.16].forEach(az=>{
+     const ant=new THREE.Mesh(new THREE.CylinderGeometry(.018,.022,.34,8),M(0x7aa8cf,0,.3,.6));
+     ant.position.set(side*.08,1.12,az);g.add(ant);
+    });
+   }else{
+    /* Monitor com tela procedural */
+    const stand=new THREE.Mesh(new THREE.CylinderGeometry(.04,.06,.24,10),M(0x557391,0,.3,.7));
+    stand.position.y=.95;g.add(stand);
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(.12,.48,.76),M(0x111f32,0,.4,.5));
+    frame.position.y=1.22;g.add(frame);
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.68,.4),new THREE.MeshStandardMaterial({map:makeScreenTex(kind),emissive:0xffffff,emissiveMap:makeScreenTex(kind),emissiveIntensity:.75,roughness:.2}));
+    scr.rotation.y=-side*Math.PI/2;
+    scr.position.set(-side*.065,1.22,0);g.add(scr);
+
+    if(kind==="usb"){
+     const tower=new THREE.Mesh(new THREE.BoxGeometry(.42,.42,.22),M(0x15253b,0,.4,.5));
+     tower.position.set(0,1.07,.4);g.add(tower);
+     const usb=new THREE.Mesh(new THREE.BoxGeometry(.14,.04,.07),M(0xff5c72,0xff2442));
+     usb.position.set(-side*.24,1.12,.4);g.add(usb);
+    }
+   }
+  }
+
+  /* Anel holográfico + indicador LED flutuante */
+  const ledMat=M(0xff4d5e,0xff1f35,.2,.1);
+  const led=new THREE.Mesh(new THREE.OctahedronGeometry(.14,0),ledMat);
+  led.position.set(0,d[7]+.78,0);g.add(led);
+
+  const ringMat=new THREE.MeshBasicMaterial({color:0xff4d5e,side:THREE.DoubleSide,transparent:true,opacity:.55});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.52,.62,28),ringMat);
+  ring.rotation.x=-Math.PI/2;ring.position.set(0,.07,0);g.add(ring);
+
+  sc.add(g);
+  return{d,led,ring,x,z,done:false,dot:hudDots[idx]};
+ });
+
+ const st={yaw:0,pitch:0,score:0,solved:0,open:false,k:{},active:true,bob:0};
+ const $=id=>document.getElementById(id),pan=$("panel"),pr=$("prompt"),hint=$("hint"),cross=$("cross"),sectorLabel=$("sectorLabel");
+
+ const lock=()=>{if(!st.open&&st.active)try{R.domElement.requestPointerLock()}catch(e){}};
+ R.domElement.addEventListener("click",lock);
+ $("resumeBtn").onclick=lock;
+ $("menuBtn").onclick=()=>{
+  st.active=false;if(document.pointerLockElement)document.exitPointerLock();
+  box.style.display="none";const intro=document.getElementById("intro");
+  intro.style.display="block";requestAnimationFrame(()=>intro.classList.remove("out"));
+  run=true;frame();
+ };
+
+ document.addEventListener("pointerlockchange",()=>{
+  if(!st.active)return;
+  hint.style.display=(document.pointerLockElement||st.open)?"none":"flex";
+ });
+ addEventListener("mousemove",e=>{if(document.pointerLockElement&&!st.open){st.yaw-=e.movementX*.0022;st.pitch=Math.max(-1.25,Math.min(1.25,st.pitch-e.movementY*.0022))}});
+ addEventListener("keydown",e=>{if(!st.active)return;st.k[e.code]=1;if(e.code==="KeyE")act()});
+ addEventListener("keyup",e=>st.k[e.code]=0);
+
+ let near=null;
+ function act(){
+  if(!near||st.open||!st.active)return;
+  st.open=true;if(document.pointerLockElement)document.exitPointerLock();
+  hint.style.display="none";
+  const d=near.d,lets=["A","B","C"];
+  const o=[[d[2],1],[d[3],0],[d[4],0]].sort(()=>Math.random()-.5);
+  pan.innerHTML=`<div class="panel">
+   <div class="term-top"><span>⚠ ALERTA DE SEGURANÇA · ${d[9]}</span><span>${st.solved}/6</span></div>
+   <h2>${d[0]}</h2>
+   <div class="alert-box"><b>Diagnóstico:</b> ${d[1]}</div>
+   <p class="q">Qual medida de proteção você escolhe?</p>
+   ${o.map((x,i)=>`<button class="opt" data-i="${i}"><span class="let">${lets[i]}</span><span>${x[0]}</span></button>`).join("")}
+  </div>`;
+  pan.style.display="grid";
+  pan.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+   const ok=o[b.dataset.i][1];
+   st.score=Math.max(0,st.score+(ok?100:-25));
+   if(ok){
+    near.done=true;st.solved++;
+    near.led.material.color.set(0x2ee6a6);near.led.material.emissive.set(0x12b87d);
+    near.ring.material.color.set(0x2ee6a6);near.dot.classList.add("ok");
+   }
+   $("sc").textContent=st.score;$("pr").textContent=st.solved;
+   $("bar").style.width=(st.solved/6*100)+"%";
+   const fin=st.solved===6;
+   pan.innerHTML=`<div class="panel">
+    <div class="term-top ${ok?"ok":"bad"}"><span>${ok?"✓ AMEAÇA NEUTRALIZADA":"✕ MEDIDA INADEQUADA"}</span><span>${ok?"+100 PTS":"-25 PTS"}</span></div>
+    <h2>${fin?"Missão cumprida!":(ok?"Boa escolha!":"Tente outra abordagem")}</h2>
+    <div class="alert-box ${ok?"ok":""}">${fin?`Todos os 6 sistemas críticos do hospital estão protegidos.<br><b>Pontuação final: ${st.score} pontos</b>.`:(ok?"A vulnerabilidade foi corrigida com sucesso e o dispositivo voltou a operar em segurança.":"Essa ação não resolve a falha de segurança. Avalie o risco novamente e aplique a medida correta.")}</div>
+    <button class="btn ${ok?"ok-btn":"bad-btn"}" id="go">${fin?"CONTINUAR EXPLORANDO":"CONTINUAR"}</button>
+   </div>`;
+   $("go").onclick=()=>{pan.style.display="none";st.open=false;lock()};
+  });
+ }
+
+ addEventListener("resize",()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+ let t0=performance.now();
+ function loop(t){
+  requestAnimationFrame(loop);
+  if(!st.active)return;
+  const dt=Math.min(.05,(t-t0)/1000);t0=t;
+  if(!st.open){
+   const k=st.k,sp=(k.ShiftLeft||k.ShiftRight?5.4:2.9)*dt;
+   const f=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0);
+   const r=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0);
+   const moving=f!==0||r!==0;
+   cam.position.x=Math.max(-1.85,Math.min(1.85,cam.position.x+(Math.cos(st.yaw)*r-Math.sin(st.yaw)*f)*sp));
+   cam.position.z=Math.max(-L+2.8,Math.min(.6,cam.position.z+(-Math.sin(st.yaw)*r-Math.cos(st.yaw)*f)*sp));
+   if(moving&&!calm){st.bob+=dt*10;cam.position.y=1.66+Math.sin(st.bob)*.035}else{cam.position.y+=(1.66-cam.position.y)*.15}
+  }
+  cam.rotation.set(st.pitch,st.yaw,0);
+
+  /* Atualiza setor atual no HUD */
+  const czPos=cam.position.z;
+  let curSec="RECEPÇÃO";
+  if(czPos<-42)curSec="FARMÁCIA";
+  else if(czPos<-34)curSec="CENTRO CIRÚRGICO";
+  else if(czPos<-26)curSec="UTI";
+  else if(czPos<-18)curSec="REDE & WI-FI";
+  else if(czPos<-10)curSec="CENTRO DE TI";
+  sectorLabel.textContent="ALA · "+curSec;
+
+  near=null;let best=2.65;
+  items.forEach(i=>{if(i.done)return;const d=Math.hypot(i.x-cam.position.x,i.z-cam.position.z);if(d<best){best=d;near=i}});
+  pr.style.display=near&&!st.open?"inline-flex":"none";
+  cross.classList.toggle("hot",Boolean(near&&!st.open));
+  if(near)pr.innerHTML=`<kbd>E</kbd><span>Investigar · ${near.d[0]}</span>`;
+
+  const p=Date.now()/320;
+  items.forEach((i,idx)=>{
+   i.led.rotation.y+=dt*1.6;
+   if(!i.done){
+    i.led.material.emissiveIntensity=.65+.35*Math.sin(p+idx);
+    i.ring.scale.setScalar(1+.07*Math.sin(p+idx));
+   }else{i.ring.scale.setScalar(1)}
+  });
+  R.render(sc,cam);
+ }
+ window.__G={resume(){st.active=true;lock()}};
+ lock();
+ loop(t0);
+};
+
+/* Transição inicial */
+function startMission(){
+ const intro=document.getElementById("intro");intro.classList.add("out");
+ setTimeout(()=>{intro.style.display="none";run=false;
+  const fn=window.startGame||window.iniciarJogo||window.startMission3D;
+  try{if(typeof fn==="function")fn();}catch(e){console.error(e)}
+  window.dispatchEvent(new CustomEvent("hospital:start"));
+  if(typeof fn!=="function")toast("Prévia: conecte o hospital 3D escutando o evento “hospital:start” ou definindo window.startGame().");
+ },850);
+}
+start.onclick=start2.onclick=navStart.onclick=startMission;
+credBtn.onclick=()=>cred.classList.add("on");
+credClose.onclick=()=>cred.classList.remove("on");
+cred.onclick=e=>{if(e.target===cred)cred.classList.remove("on")};
+addEventListener("keydown",e=>{if(e.key==="Escape")cred.classList.remove("on")});
+</script>
+</body>
+</html>
